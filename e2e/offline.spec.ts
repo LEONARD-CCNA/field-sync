@@ -18,10 +18,17 @@ const unlock = async (page: Page) => {
   await page.getByRole('button', { name: 'Unlock' }).click()
 }
 
+/** Saves, and waits until it is written down. Before that the page still says that everything is sent. */
+const save = async (page: Page) => {
+  const button = page.getByRole('button', { name: 'Save' })
+  await button.click()
+  await expect(button).toHaveCount(0)
+}
+
 const edit = async (page: Page, title: string, field: string, value: string) => {
   await page.getByRole('button', { name: title }).click()
   await page.getByLabel(field).fill(value)
-  await page.getByRole('button', { name: 'Save' }).click()
+  await save(page)
 }
 
 test('it opens and works without internet, and sends everything later', async ({ browser }) => {
@@ -41,7 +48,7 @@ test('it opens and works without internet, and sends everything later', async ({
   await page.getByLabel('Title').fill('Fence repair')
   await page.getByLabel('Place').fill('Narok')
   await shot(page, 'new-visit')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await save(page)
   await expect(page.getByRole('status')).toHaveText('No connection. 1 change is saved on this device, and will be sent later.')
   await shot(page, 'offline')
   await page.reload() // the phone is switched off and on
@@ -69,7 +76,7 @@ test('two people change the same visit, and one of them decides', async ({ brows
   await shot(brian, 'conflict')
   await expect(brian.getByRole('button', { name: 'Save' })).toBeDisabled()
   await brian.getByLabel('Both, one under the other').check()
-  await brian.getByRole('button', { name: 'Save' }).click()
+  await save(brian)
   await expect(brian.getByRole('status')).toHaveText('Everything is sent.')
 
   await amina.evaluate(() => window.dispatchEvent(new Event('online')))
