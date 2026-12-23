@@ -28,6 +28,8 @@ export interface Visit {
   number: number
   values: Values
   changed: Record<Field, number>
+  /** Who wrote each field last, so that a conflict names the right person. */
+  wrote: Record<Field, { by: string; at: number }>
   deleted: boolean
   by: string
   at: number

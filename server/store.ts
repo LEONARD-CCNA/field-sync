@@ -9,7 +9,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS user (email TEXT PRIMARY KEY, name TEXT NOT NULL, salt BLOB NOT NULL, password BLOB NOT NULL) STRICT;
   CREATE TABLE IF NOT EXISTS session (token BLOB PRIMARY KEY, email TEXT NOT NULL REFERENCES user, expires INTEGER NOT NULL) STRICT;
   CREATE TABLE IF NOT EXISTS visit (
-    id TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE, data TEXT NOT NULL, changed TEXT NOT NULL,
+    id TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE, data TEXT NOT NULL, changed TEXT NOT NULL, wrote TEXT NOT NULL,
     deleted INTEGER NOT NULL, editor TEXT NOT NULL, at INTEGER NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS done (change TEXT PRIMARY KEY, email TEXT NOT NULL, outcome TEXT NOT NULL) STRICT;
@@ -111,7 +111,9 @@ export class Store {
   private create(person: Person, change: Change): Partial<Result> {
     const number = this.nextNumber()
     const changed = Object.fromEntries(FIELDS.map((f) => [f, number])) as Visit['changed']
-    this.save({ id: change.visit, number, values: { ...EMPTY, ...change.set }, changed, deleted: change.delete === true, by: person.name, at: this.now() })
+    const [by, at] = [person.name, this.now()]
+    const wrote = Object.fromEntries(FIELDS.map((f) => [f, { by, at }])) as Visit['wrote']
+    this.save({ id: change.visit, number, values: { ...EMPTY, ...change.set }, changed, wrote, deleted: change.delete === true, by, at })
     return { seen: changed, after: number }
   }
 
@@ -125,7 +127,7 @@ export class Store {
     const conflicts: Field[] = []
     const seen: Result['seen'] = {}
     const number = this.nextNumber()
-    const next: Visit = { ...now, number, values: { ...now.values }, changed: { ...now.changed }, deleted: change.delete ?? now.deleted, by: person.name, at: this.now() }
+    const next: Visit = { ...now, number, values: { ...now.values }, changed: { ...now.changed }, wrote: { ...now.wrote }, deleted: change.delete ?? now.deleted, by: person.name, at: this.now() }
     for (const [field, value] of Object.entries(change.set) as [Field, string][]) {
       if (now.values[field] === value) {
         seen[field] = now.changed[field] // both wrote the same, which is no conflict
@@ -138,6 +140,7 @@ export class Store {
       this.db.prepare('INSERT INTO history VALUES (?, ?, ?, ?, ?, ?)').run(number, now.id, field, now.values[field], person.name, this.now())
       next.values[field] = value
       next.changed[field] = seen[field] = number
+      next.wrote[field] = { by: next.by, at: next.at }
     }
     if (next.deleted === now.deleted && !FIELDS.some((f) => next.changed[f] === number)) return { conflicts, seen }
     this.save(next)
@@ -146,8 +149,8 @@ export class Store {
 
   private save(v: Visit) {
     this.db
-      .prepare('INSERT OR REPLACE INTO visit VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(v.id, v.number, JSON.stringify(v.values), JSON.stringify(v.changed), v.deleted ? 1 : 0, v.by, v.at)
+      .prepare('INSERT OR REPLACE INTO visit VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(v.id, v.number, JSON.stringify(v.values), JSON.stringify(v.changed), JSON.stringify(v.wrote), v.deleted ? 1 : 0, v.by, v.at)
   }
 }
 
@@ -157,6 +160,7 @@ function toVisit(row: Record<string, unknown>): Visit {
     number: row.number as number,
     values: JSON.parse(row.data as string) as Values,
     changed: JSON.parse(row.changed as string) as Visit['changed'],
+    wrote: JSON.parse(row.wrote as string) as Visit['wrote'],
     deleted: row.deleted === 1,
     by: row.editor as string,
     at: row.at as number,

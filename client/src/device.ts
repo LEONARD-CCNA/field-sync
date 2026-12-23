@@ -32,6 +32,7 @@ export interface Shown {
   conflict: Conflict | null
   by: string
   at: number
+  wrote: Visit['wrote'] | null
 }
 
 /** Sends one request to the server. It throws when there is no answer. */
@@ -91,7 +92,7 @@ export class Device {
     }
     const conflict = this.conflicts.get(id) ?? null
     if (deleted && !conflict) return null
-    return { id, values, waiting: mine.length > 0, conflict, by: visit?.by ?? '', at: visit?.at ?? 0 }
+    return { id, values, waiting: mine.length > 0, conflict, by: visit?.by ?? '', at: visit?.at ?? 0, wrote: visit?.wrote ?? null }
   }
 
   private changesTo(id: string): Waiting[] {

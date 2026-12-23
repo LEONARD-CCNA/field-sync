@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { EMPTY, type Field, STATUSES, type Values } from '../../shared/visits.ts'
 import { type Session, SignInAgain } from './App.tsx'
 import { Connection, post } from './connection.ts'
@@ -53,7 +53,7 @@ export function Visits({ session }: { session: Session }) {
           </p>
         ))}
         {open === 'new' && <Editor title="New visit" values={EMPTY} save={(v) => after(device.add(v))} close={() => setOpen(null)} />}
-        {current?.conflict && <Settle visit={current} conflict={current.conflict} done={(keep, clash) => after(device.settle(current.id, keep, clash))} close={() => setOpen(null)} />}
+        {current?.conflict && <Settle me={session.person.name} visit={current} conflict={current.conflict} done={(keep, clash) => after(device.settle(current.id, keep, clash))} close={() => setOpen(null)} />}
         {current && !current.conflict && (
           <Editor key={current.id} title="Edit visit" values={current.values} save={(v) => after(device.edit(current.id, v))} remove={() => after(device.remove(current.id))} close={() => setOpen(null)} />
         )}
@@ -210,18 +210,23 @@ function Editor(props: { title: string; values: Values; save: (v: Values) => voi
   )
 }
 
+const when = (at: number) => new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+
 /** Shows both versions side by side, and lets the person choose for each field. */
-function Settle({ visit, conflict, done, close }: { visit: Shown; conflict: Conflict; done: (keep: Partial<Values>, clash?: 'mine' | 'theirs') => void; close: () => void }) {
+function Settle({ me, visit, conflict, done, close }: { me: string; visit: Shown; conflict: Conflict; done: (keep: Partial<Values>, clash?: 'mine' | 'theirs') => void; close: () => void }) {
   const fields = Object.keys(conflict.mine) as Field[]
   const [keep, setKeep] = useState<Partial<Record<Field, 'mine' | 'theirs' | 'both'>>>({})
-  const when = useMemo(() => new Date(visit.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }), [visit.at])
+  const wrote = visit.wrote ?? ({} as NonNullable<Shown['wrote']>)
+  const who = (name = 'Someone') => (name === me ? 'another device of yours' : name)
 
   if (conflict.clash) {
     const deleted = conflict.clash === 'deleted'
+    // The visit's last change can be this person's own, so this looks for the last one that is not.
+    const changer = Object.values(wrote).filter((w) => w.by !== me).sort((a, b) => b.at - a.at)[0]
     return (
       <section className="box">
         <h2>{visit.values.title}</h2>
-        <p>{deleted ? `${visit.by} deleted this visit on ${when}, and you had changed it.` : `You deleted this visit, and ${visit.by} had changed it on ${when}.`}</p>
+        <p>{deleted ? `You changed this visit, and it was deleted by ${who(visit.by)} on ${when(visit.at)}.` : `You deleted this visit, and it was changed by ${who(changer?.by ?? visit.by)} on ${when(changer?.at ?? visit.at)}.`}</p>
         <dl>
           {(deleted ? fields : (['notes', 'status'] as const)).map((f) => (
             <div key={f}>
@@ -263,12 +268,12 @@ function Settle({ visit, conflict, done, close }: { visit: Shown; conflict: Conf
     >
       <h2>{visit.values.title}</h2>
       <p>
-        You and {visit.by} both changed this visit. {visit.by} was first, on {when}. Everything else you changed has gone in.
+        You and {[...new Set(fields.map((f) => who(wrote[f]?.by)))].join(' and ')} both changed this visit. Everything else you changed has gone in.
       </p>
       {fields.map((f) => (
         <fieldset key={f}>
           <legend>{f}</legend>
-          {([['mine', 'Yours', conflict.mine[f]], ['theirs', `From ${visit.by}`, visit.values[f]]] as const).map(([side, label, value]) => (
+          {([['mine', 'Yours', conflict.mine[f]], ['theirs', `From ${who(wrote[f]?.by)}, ${when(wrote[f]?.at ?? visit.at)}`, visit.values[f]]] as const).map(([side, label, value]) => (
             <label key={side} className="choice">
               <input type="radio" name={f} checked={keep[f] === side} onChange={() => setKeep({ ...keep, [f]: side })} />
               <span>

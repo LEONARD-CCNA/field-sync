@@ -68,6 +68,15 @@ describe('two people', () => {
     for (const d of [a, b]) expect(only(d)).toMatchObject({ values: { notes: 'two', status: 'done' }, conflict: null, waiting: false })
   })
 
+  test('a conflict names the person who wrote the other version, not the last one who changed anything', async () => {
+    const { a, b, id, amina, brian } = await shared()
+    await a.edit(id, { ...only(a).values, notes: 'from Amina' })
+    await a.sync(amina)
+    await b.edit(id, { ...only(b).values, notes: 'from Brian', place: 'Juja' })
+    await b.sync(brian)
+    expect(only(b)).toMatchObject({ by: 'Brian', conflict: { mine: { notes: 'from Brian' } }, wrote: { notes: { by: 'Amina' }, place: { by: 'Brian' }, title: { by: 'Amina' } } })
+  })
+
   test('the same field is a conflict, and the rest of the change still goes in', async () => {
     const { store, a, b, id, amina, brian } = await shared()
     await a.edit(id, { ...only(a).values, notes: 'from Amina' })
