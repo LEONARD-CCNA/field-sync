@@ -48,7 +48,7 @@ export class Connection {
     this.device = device
     this.changed = changed
     this.send = (request) => post<SyncAnswer>('/api/sync', request, token())
-    addEventListener('online', this.now)
+    addEventListener('online', this.back)
     addEventListener('offline', this.now)
     document.addEventListener('visibilitychange', this.now)
   }
@@ -56,12 +56,18 @@ export class Connection {
   stop() {
     this.stopped = true
     clearTimeout(this.timer)
-    removeEventListener('online', this.now)
+    removeEventListener('online', this.back)
     removeEventListener('offline', this.now)
     document.removeEventListener('visibilitychange', this.now)
   }
 
   readonly now = () => void this.run()
+
+  /** A device often says that it is online a moment before anything gets through, so the long waits start again from short. */
+  private readonly back = () => {
+    this.failures = 0
+    this.now()
+  }
 
   private async run(): Promise<void> {
     if (this.stopped) return

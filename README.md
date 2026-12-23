@@ -52,7 +52,7 @@ Whatever gets replaced is kept in a `history` table on the server.
 - **The answer gets lost:** the device can't tell whether its change arrived, so it sends it again. Each change has an id, and the server carries it out once and repeats its first answer.
 - **Typing goes on during a sync:** a change that has left is never edited. New typing becomes a second change, which is told what became of the first.
 - **The phone dies halfway:** an answer is taken in as one transaction, so either all of it is on the device or none.
-- **The server is down:** the wait doubles after each failure, up to five minutes, with some chance in it so that a whole team doesn't come back in the same second.
+- **The server is down:** the wait doubles after each failure, up to five minutes, with some chance in it so that a whole team doesn't come back in the same second. When the device comes back online, it starts again from two seconds.
 
 ### 4. Data on the device
 
