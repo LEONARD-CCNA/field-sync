@@ -1,0 +1,32 @@
+{
+  "name": "field-sync",
+  "version": "1.0.0",
+  "description": "A field visit app that works without internet, then syncs and settles conflicts",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "tsc --noEmit && vite build client && tsc -p tsconfig.server.json",
+    "start": "node dist/server/main.js",
+    "add-user": "node dist/server/main.js add-user",
+    "demo": "npm run build && node dist/server/main.js demo",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
